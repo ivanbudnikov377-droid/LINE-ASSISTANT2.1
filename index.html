@@ -1,0 +1,1253 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#0a0e14">
+    <title>Mobile Assistant 2.0</title>
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" type="image/svg+xml" href="icon.svg">
+    <link rel="apple-touch-icon" href="icon.svg">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Assistant">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ============================================================
+     ГЛОБАЛЬНЫЙ ФОН (АНИМАЦИЯ НА ВСЕХ ВКЛАДКАХ)
+     ============================================================ -->
+<div class="global-bg">
+    <div class="global-scanlines"></div>
+    <div class="global-glow"></div>
+</div>
+
+<!-- ============================================================
+     ЗАСТАВКА ПРИ ЗАПУСКЕ (исчезает только по тапу)
+     ============================================================ -->
+<div id="splash-screen" class="splash-screen" onclick="dismissSplash()">
+    <div class="splash-scanlines"></div>
+    <div class="splash-glow"></div>
+    <div class="splash-content">
+        <div class="splash-logo">
+            <svg viewBox="0 0 100 120" class="splash-svg" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                    <linearGradient id="splashBottleFill" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="#00ff88" stop-opacity="0.9"/>
+                        <stop offset="100%" stop-color="#00d4ff" stop-opacity="0.8"/>
+                    </linearGradient>
+                </defs>
+                <rect x="42" y="5" width="16" height="18" fill="url(#splashBottleFill)"/>
+                <rect x="38" y="0" width="24" height="8" fill="#00ff88" rx="2"/>
+                <path d="M 25 30 Q 25 25 30 23 L 42 23 L 42 20 L 58 20 L 58 23 L 70 23 Q 75 25 75 30 L 75 105 Q 75 115 65 115 L 35 115 Q 25 115 25 105 Z"
+                      fill="url(#splashBottleFill)" stroke="#00ff88" stroke-width="2"/>
+                <rect x="32" y="35" width="4" height="60" fill="#ffffff" opacity="0.3" rx="2"/>
+            </svg>
+        </div>
+        <div class="splash-title">
+            <span>MOBILE</span>
+            <span>ASSISTANT</span>
+        </div>
+        <div class="splash-sub">LINE SIMULATOR <b>2.0</b></div>
+        <div class="splash-progress">
+            <div class="splash-progress-bar"></div>
+        </div>
+        <div class="splash-hint" id="splash-hint">ЗАГРУЗКА...</div>
+    </div>
+    <div class="splash-particles" id="splash-particles"></div>
+</div>
+
+<!-- ============================================================
+     МОДАЛКА: ВЫБОР ПЛОЩАДКИ И ЦЕХА
+     ============================================================ -->
+<div id="site-select-overlay" class="modal-overlay hidden" style="z-index: 10000;">
+    <div class="modal">
+        <header class="modal-head">
+            <h2>🏭 Выбор площадки</h2>
+        </header>
+        <div class="modal-body">
+            <div id="site-grid" class="site-grid">
+                <!-- Заполняется через JS -->
+            </div>
+            
+            <div id="workshop-panel" class="hidden" style="margin-bottom: 20px;">
+                <label for="workshopSelect" style="display: block; font-size: 12px; color: #8a9bb0; margin-bottom: 8px;">Производственный цех</label>
+                <select id="workshopSelect" class="input" onchange="onWorkshopSelectChange()" style="width: 100%; padding: 12px; background: rgba(0,0,0,0.3); border: 1px solid #2a3545; color: #fff; border-radius: 8px;">
+                    <!-- Заполняется через JS -->
+                </select>
+            </div>
+
+            <button id="site-enter-btn" class="btn btn-primary btn-block" onclick="enterSelectedContext()">Войти →</button>
+            <div id="workshop-hint" style="font-size: 12px; color: #8a9bb0; text-align: center; margin-top: 12px;"></div>
+            <div id="site-select-foot" style="font-size: 11px; color: #555; text-align: center; margin-top: 20px;"></div>
+        </div>
+    </div>
+</div>
+
+<nav class="app-nav" role="tablist">
+    <button id="btn-tab-filling" class="tab tab-active" onclick="switchTab('filling')" role="tab">
+        <span class="tab-icon">💧</span><span class="tab-label">Налив</span>
+    </button>
+    <button id="btn-tab-labeling" class="tab" onclick="switchTab('labeling')" role="tab">
+        <span class="tab-icon">🏷</span><span class="tab-label">Этикеровщик</span>
+    </button>
+    <button id="btn-tab-capping" class="tab" onclick="switchTab('capping')" role="tab">
+        <span class="tab-icon">🏺</span><span class="tab-label">Укупор</span>
+    </button>
+    <button id="btn-tab-simulator" class="tab" onclick="switchTab('simulator')" role="tab">
+        <span class="tab-icon">🎮</span><span class="tab-label">Тренажёр</span>
+    </button>
+    <button id="btn-tab-help" class="tab" onclick="switchTab('help')" role="tab">
+        <span class="tab-icon">❓</span><span class="tab-label">Справка</span>
+    </button>
+    <button id="btn-share" class="tab" onclick="shareApp()" title="Поделиться ссылкой">
+        <span class="tab-icon">📱</span><span class="tab-label">Ссылка</span>
+    </button>
+</nav>
+
+<main class="app-main">
+
+<!-- ============================================================
+     ВКЛАДКА: НАЛИВ
+     ============================================================ -->
+<section id="content-filling" class="tab-content tab-content-active">
+
+    <!-- ============ ЭКРАН ВВОДА ============ -->
+    <div id="filling-input-view">
+        <div class="card">
+            <h2 class="card-title">Параметры наладки</h2>
+
+            <div class="field">
+                <label for="lineSelect">Технологическая линия</label>
+                <select id="lineSelect" onchange="runUniversalCalculation(); onCappingLineChange();">
+                    <!-- Опции заполняются динамически через JS -->
+                </select>
+            </div>
+
+            <div class="field">
+                <label for="bottleHeightInput">Высота флакона, мм</label>
+                <input type="number" id="bottleHeightInput" value="245" min="50" max="500" step="5"
+                       oninput="runUniversalCalculation()">
+            </div>
+
+            <div class="field-row">
+                <div class="field">
+                    <label for="nozzleDiameterInput">Диаметр сопел, мм</label>
+                    <select id="nozzleDiameterInput" onchange="runUniversalCalculation()">
+                        <option value="16">16 мм</option>
+                        <option value="21" selected>21 мм</option>
+                        <option value="25">25 мм</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label for="nozzleCountInput">Количество сопел</label>
+                    <input id="nozzleCountInput" type="number" step="1" min="1" max="10" value="10"
+                           oninput="runUniversalCalculation()">
+                </div>
+            </div>
+
+            <div id="lineVolumeWarning" class="alert alert-danger hidden" style="margin-top: 0; margin-bottom: 12px;"></div>
+
+            <div class="field-row">
+                <div class="field">
+                    <label for="bottleVolumeInput">Объём флакона, мл</label>
+                    <input id="bottleVolumeInput" type="number" step="1" value="600" min="50" max="6000"
+                           oninput="runUniversalCalculation()">
+                </div>
+                <div class="field">
+                    <label for="targetWeightInput">Целевой вес, г</label>
+                    <input id="targetWeightInput" type="number" step="0.1" value="600" min="10" max="6000"
+                           oninput="runUniversalCalculation()">
+                </div>
+            </div>
+
+            <div class="field">
+                <label for="densityInput">Плотность продукта, г/мл</label>
+                <input id="densityInput" type="number" step="0.01" value="1.00" min="0.75" max="1.30"
+                       oninput="runUniversalCalculation()">
+                <p class="field-hint">Вода 1.00 · Мыло 1.02–1.05 · Гели/ПАВ 0.98–1.10</p>
+            </div>
+
+            <div class="field">
+                <label for="viscosityInput">Вязкость, ед.</label>
+                <input type="number" id="viscosityInput" value="0" min="0" max="10000" step="50"
+                       oninput="runUniversalCalculation()">
+            </div>
+
+            <p class="field-hint">💧 0 ед. — вода · 🍯 1450–1850 ед. — мыло</p>
+
+            <div class="calc-hint">
+                Объём заполнения (V = m / ρ):
+                <b id="fillVolumeHintValue">600.0 мл</b>
+            </div>
+
+            <div id="viscosityNotice" class="alert alert-warning hidden">
+                Вязкость продукта превышает 1000 ед. Допускается режим верхнего налива для снижения износа привода траверсы.
+            </div>
+
+            <div class="alert alert-danger alert-pulse">
+                <strong>Задержка открытия входного шибера ниже 0,4 с критически опасна</strong>
+                <span>Недопустимый режим работы. Требуется немедленная корректировка.</span>
+            </div>
+
+            <div class="disclaimer">
+                <strong>Внимание.</strong>
+                Данные настройки — <em>рекомендация</em>, а не принуждение. Финальная корректировка уставок остаётся за наладчиком линии.
+            </div>
+        </div>
+
+        <div class="btn-row btn-row-generate">
+            <button onclick="generateRecipeView()" class="btn btn-primary btn-block btn-generate">
+                🎯 Сгенерировать рецепт
+            </button>
+        </div>
+    </div>
+
+    <!-- ============ ЭКРАН РЕЦЕПТА (скрыт) ============ -->
+    <div id="filling-recipe-view" class="hidden">
+
+        <button onclick="backToInputView()" class="btn btn-ghost btn-back">
+            ◀ Изменить параметры
+        </button>
+
+        <div class="recipe-header">
+            <div>
+                <span class="recipe-header-label">СГЕНЕРИРОВАННЫЙ РЕЦЕПТ</span>
+                <span class="recipe-header-line" id="recipe-header-line">Линия</span>
+            </div>
+            <button onclick="refreshRecipe()" class="btn btn-ghost btn-sm btn-refresh" title="Обновить расчёт" id="btn-refresh">
+                🔄 Обновить
+            </button>
+        </div>
+
+        <!-- СТАНДАРТНЫЙ ЭКРАН ПЛК (Для линий COLA) -->
+        <section class="card card-flush" id="standard-plc-view">
+            <div class="plc">
+                <header class="plc-head">
+                    <span class="plc-brand">ПЛК</span>
+                    <div class="plc-head-right">
+                        <span class="plc-mode">AUTO</span>
+                        <button class="plc-send-btn" onclick="openSendModal()" title="Отправить уставки в ПЛК">📤 Отправить</button>
+                    </div>
+                </header>
+
+                <div class="plc-screen">
+                    <div class="plc-col">
+                        <div class="plc-nozzle">
+                            <span class="plc-nozzle-icon">💧</span>
+                            <span class="plc-nozzle-label">НАЗАД</span>
+                        </div>
+                        <div class="plc-row"><span>3. Скорость под.</span><b id="val_lift_speed_3">0</b></div>
+                        <div class="plc-row"><span>3. Полож. сопел</span><b id="val_nozzle_pos_3">0</b></div>
+                        <div class="plc-row"><span>2. Скорость под.</span><b id="val_lift_speed_2">0</b></div>
+                        <div class="plc-row"><span>2. Полож. сопел</span><b id="val_nozzle_pos_2">0</b></div>
+                        <div class="plc-row"><span>1. Скорость под.</span><b id="val_lift_speed_1">0</b></div>
+                        <div class="plc-row"><span>1. Полож. сопел</span><b id="val_nozzle_pos_1">0</b></div>
+                    </div>
+
+                    <div class="plc-col plc-col-wide">
+                        <div class="plc-row"><span>3. Скорость насоса</span><b id="val_pump_speed_3">0.00</b></div>
+                        <div class="plc-row"><span>3. Объём перехода</span><b id="val_trans_volume_3">0</b></div>
+                        <div class="plc-row"><span>2. Скорость насоса</span><b id="val_pump_speed_2" class="plc-multiline">0.00</b></div>
+                        <div class="plc-row"><span>2. Объём перехода</span><b id="val_trans_volume_2">0</b></div>
+                        <div class="plc-row"><span>1. Скорость насоса</span><b id="val_pump_speed_1">0.00</b></div>
+
+                        <div class="plc-divider"></div>
+
+                        <div class="plc-row"><span>Верх. полож. сопла</span><b id="val_wait_point">0</b></div>
+                        <div class="plc-row"><span>Верхний налив</span><b id="val_top_pour">0</b></div>
+                        <div class="plc-row"><span>Нижн. полож. сопла</span><b id="val_bottom_pos">0</b></div>
+                        <div class="plc-row"><span>Общий объём заполнения, мл</span><b id="val_fill_volume">0.0</b></div>
+
+                        <div class="plc-divider"></div>
+
+                        <div class="plc-row"><span>Закр. шибера вход</span><b id="val_shiber_close_in">0.0</b></div>
+                        <div class="plc-row"><span>Откр. шибера вход</span><b id="val_shiber_open_in">0.0</b></div>
+                        <div class="plc-row"><span>Закр. шибера выход</span><b id="val_shiber_close_out">0.0</b></div>
+                        <div class="plc-row"><span>Скор. опуск. трав.</span><b id="val_traverse_down_speed">0</b></div>
+                        <div class="plc-row"><span>Осн. скор. конв.</span><b id="val_conveyor_main_speed">0.00</b></div>
+                        <div class="plc-row"><span>Низк. скор. конв.</span><b id="val_conveyor_low_speed">0.00</b></div>
+
+                        <div class="plc-recipe">
+                            <div class="recipe-nav">
+                                <span>▲</span><b id="val_line_num">1</b><span>▼</span>
+                            </div>
+                            <span class="recipe-name" id="val_product_label">РЕЦЕПТ № 1.1</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="plc-sub">
+                    <h3>Настройки ПЛК · экран задержек</h3>
+                    <div class="plc-sub-row">
+                        <span>Блокировка конвейера</span>
+                        <span class="badge" id="sub_conveyor_stop_badge">ЗАПУСТИТЬ</span>
+                    </div>
+                    <div class="plc-sub-row is-hl plc-delay-row">
+                        <span>Задержка подъёма (погружение)</span>
+                        <div class="plc-delay-cell">
+                            <span class="plc-val" id="sub_nozzle_lift_delay">0.0 с</span>
+                            <span class="plc-delay-tip" title="Если сопла слишком глубоко погружаются в продукт — уменьшайте задержку плавно по 0.2 с">💡 уменьшать по 0.2 с при глубоком погружении</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- СПЕЦИАЛЬНЫЙ ЭКРАН ПЛК ДЛЯ ЛИНИИ 1.5 (ЦЕХ-1) КАК НА ФОТО -->
+        <section class="card card-flush hidden" id="step15-plc-view">
+            <div class="plc-step15-screen">
+                <div class="plc-step15-header">
+                    <span>Задание доз и режимов налива</span>
+                    <span id="step15-product-name">СЕВА АПЕЛЬСИН</span>
+                </div>
+                
+                <table class="plc-step15-table">
+                    <thead>
+                        <tr>
+                            <th>Каналы<br>(39)</th>
+                            <th>Задание<br>(30)</th>
+                            <th>при p=1.0</th>
+                            <th>Рабочая</th>
+                            <th>Задержка<br>открытия (31)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="step15-channels-body">
+                        <!-- JS заполнит строки 1-6 -->
+                    </tbody>
+                </table>
+
+                <div class="plc-step15-pump-row">
+                    <div class="plc-step15-box">
+                        <span>Медленный налив 1 (32)</span>
+                        <b id="step15-hz-slow1">45.00</b>
+                    </div>
+                    <div class="plc-step15-box">
+                        <span>Быстрый налив (33)</span>
+                        <b id="step15-hz-fast">65.00</b>
+                    </div>
+                    <div class="plc-step15-box">
+                        <span>Медленный налив 2 (34)</span>
+                        <b id="step15-hz-slow2">45.00</b>
+                    </div>
+                </div>
+
+                <div class="plc-step15-info">
+                    <div>
+                        <div>Граница вкл. (35): <b id="step15-bound1" style="color:#0f0">10%</b></div>
+                        <div>Граница вкл. (36): <b id="step15-bound2" style="color:#0f0">90%</b></div>
+                    </div>
+                    <div style="text-align: right;">
+                        <div>Вес коррекции дозы (37): <b style="color:#0f0">±20 имп</b></div>
+                        <div>Скорость конв. (6): <b style="color:#0f0">68.00</b></div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="plc-sub" style="margin-top: 10px;">
+                <h3>Параметры (1/2)</h3>
+                <div class="step15-params-grid">
+                    <div>1. Задержка начала цикла: <b>0.4 с</b></div>
+                    <div>2. Задержка подъема траверсы: <b>0.0 с</b></div>
+                    <div>3. Время сброса давления: <b>0.0 с</b></div>
+                    <div>4. Время на стекание капель: <b>0.0 с</b></div>
+                    <div>5. Задержка открытия вх. шибера: <b style="color:#f00">1.5 с</b></div>
+                    <div>6. Скорость конвейера: <b>68.00</b></div>
+                </div>
+            </div>
+        </section>
+
+        <div class="btn-row recipe-actions">
+            <button onclick="saveCurrentToJournal()" class="btn btn-primary">📌 Сохранить в журнал</button>
+            <button onclick="openSendModal()" class="btn btn-secondary">📤 Отправить</button>
+        </div>
+
+        <div class="btn-row">
+            <button onclick="shareCurrentRecipe()" class="btn btn-ghost btn-block">📲 Поделиться рецептом</button>
+        </div>
+
+    </div>
+
+</section>
+
+<!-- ============================================================
+     ВКЛАДКА: ЭТИКЕРОВЩИК
+     ============================================================ -->
+<section id="content-labeling" class="tab-content">
+
+    <div class="page-head">
+        <h1>Этикеровщик</h1>
+        <p>Калибровка частот и настройка угла ножа</p>
+    </div>
+
+    <div id="labeler-calib-warning" class="alert alert-warning hidden"></div>
+
+    <div class="card">
+        <h2 class="card-title">Калькулятор частот</h2>
+
+        <div class="field">
+            <label for="labelerLineSelect">Технологическая линия</label>
+            <select id="labelerLineSelect" onchange="calculateLabelerFrequencies()">
+                <!-- Опции заполняются динамически через JS -->
+            </select>
+        </div>
+
+        <div class="mode-toggle">
+            <button id="mode-btn-speed" class="mode-btn mode-active" onclick="setLabelerMode('speed')">📏 Скорость, м/мин</button>
+            <button id="mode-btn-hz" class="mode-btn" onclick="setLabelerMode('hz')">⚙ Hz конвейера</button>
+        </div>
+
+        <div class="field">
+            <label id="labeler-input-label" for="conveyor-speed-input">📏 Скорость конвейера, м/мин</label>
+            <div class="input-with-unit">
+                <input id="conveyor-speed-input" type="number" step="0.1" value="14.0" min="0" max="30"
+                       oninput="calculateLabelerFrequencies()">
+                <span class="unit labeler-unit">м/мин</span>
+            </div>
+            <p class="field-hint">Замерьте ручным тахометром скорость ленты конвейера</p>
+        </div>
+
+        <h3 class="subsection-title">Рассчитанные частоты</h3>
+
+        <div class="drive-list">
+            <div class="drive-result">
+                <div class="drive-head">
+                    <span class="drive-name">Конвейер</span>
+                    <span class="drive-freq"><b id="labeler-conveyor-freq">—</b> <em>Гц</em></span>
+                </div>
+                <div class="progress"><div id="labeler-conveyor-bar" class="progress-fill bar-ok" style="width:0%"></div></div>
+                <div class="drive-foot"><span>0 Гц</span><span id="labeler-conveyor-max">макс: —</span></div>
+            </div>
+
+            <div class="drive-result">
+                <div class="drive-head">
+                    <span class="drive-name">Прижимная лента</span>
+                    <span class="drive-freq"><b id="labeler-press-freq">—</b> <em>Гц</em></span>
+                </div>
+                <div class="progress"><div id="labeler-press-bar" class="progress-fill bar-ok" style="width:0%"></div></div>
+                <div class="drive-foot"><span>0 Гц</span><span id="labeler-press-max">макс: —</span></div>
+            </div>
+
+            <div class="drive-result">
+                <div class="drive-head">
+                    <span class="drive-name">Обкатчик</span>
+                    <span class="drive-freq"><b id="labeler-roller-freq">—</b> <em>Гц</em></span>
+                </div>
+                <div class="progress"><div id="labeler-roller-bar" class="progress-fill bar-ok" style="width:0%"></div></div>
+                <div class="drive-foot"><span>0 Гц</span><span id="labeler-roller-max">макс: —</span></div>
+            </div>
+        </div>
+
+        <p class="field-hint" id="labeler-calc-speed">—</p>
+
+        <div class="btn-row">
+            <button onclick="resetLabelerForm()" class="btn btn-secondary">🔄 Сбросить</button>
+        </div>
+
+        <div class="callout callout-success">
+            <strong>Рекомендация:</strong> установите на панели этикеровщика указанные частоты.
+        </div>
+    </div>
+
+    <div class="card">
+        <h2 class="card-title">Настройка угла ножа · инклинометр</h2>
+
+        <div class="field">
+            <label for="knife-bottle-type">Тип флакона</label>
+            <select id="knife-bottle-type" onchange="updateKnifeInstructions()">
+                <option value="flat">Прямой плоский</option>
+                <option value="cone">Конусный</option>
+                <option value="belly">Пузатый сферический</option>
+                <option value="round">Круглый</option>
+            </select>
+        </div>
+
+        <div class="field">
+            <label for="knife-wall-angle">Угол стенки флакона, °</label>
+            <input id="knife-wall-angle" type="number" step="0.1" value="0.0" min="0" max="45"
+                   oninput="updateKnifeInstructions()">
+            <p class="field-hint">Замерьте угол наклона стенки по центру</p>
+        </div>
+
+        <div id="knife-rounding-block" class="field hidden">
+            <label for="knife-rounding-angle">Угол скругления, °</label>
+            <input id="knife-rounding-angle" type="number" step="0.1" value="0.0" min="0" max="30"
+                   oninput="updateKnifeInstructions()">
+            <p class="field-hint">Для флаконов со скруглением</p>
+        </div>
+
+        <div class="btn-row">
+            <button onclick="checkKnifeAngles()" class="btn btn-primary">Проверить углы</button>
+            <button onclick="resetKnifeForm()" class="btn btn-secondary">Сбросить</button>
+        </div>
+
+        <h3 class="subsection-title">Пошаговая инструкция</h3>
+        <div id="knife-instructions" class="knife-instructions"></div>
+
+        <div id="knife-recommendation" class="callout callout-success hidden">
+            <strong>Рекомендация:</strong> <span id="knife-recommendation-text"></span>
+        </div>
+    </div>
+
+</section>
+
+<!-- ============================================================
+     ВКЛАДКА: УКУПОР
+     ============================================================ -->
+<section id="content-capping" class="tab-content">
+
+    <div class="page-head">
+        <h1>Укупорочный узел</h1>
+        <p>Настройка параметров укупора</p>
+    </div>
+
+    <!-- Блок для автоматического укупора (Гриппер) - СТЕПЬ ЦЕХ-1 -->
+    <div id="gripper-capping-info" class="card hidden">
+        <h2 class="card-title">Автоматический укупор (Гриппер)</h2>
+        <p class="help-p">Для данной линии применяется автоматический укупор с гриппером. Параметры зашиты в контроллер.</p>
+        <ul id="gripper-params-list" class="param-list"></ul>
+    </div>
+
+    <!-- Блок для ручного укупора (COLA) -->
+    <div class="card" id="manual-capping-card">
+        <h2 class="card-title">Переналадка узла</h2>
+
+        <div class="field">
+            <label>Тип укупорки</label>
+            <div class="mode-toggle">
+                <button id="cap-type-cap" class="mode-btn mode-active" onclick="selectCappingType('cap')">🏷 Крышка</button>
+                <button id="cap-type-trigger" class="mode-btn" onclick="selectCappingType('trigger')">🔫 Триггер</button>
+            </div>
+        </div>
+
+        <div class="field-row">
+            <div class="field">
+                <label for="cap-diameter">Диаметр, мм</label>
+                <input id="cap-diameter" type="number" step="1" value="30" min="10" max="100">
+            </div>
+            <div class="field">
+                <label for="cap-height">Высота укупорки, мм</label>
+                <input id="cap-height" type="number" step="1" value="15" min="5" max="50">
+            </div>
+        </div>
+
+        <div class="field-row">
+            <div class="field">
+                <label for="capping-bottle-height">Высота флакона, мм</label>
+                <input id="capping-bottle-height" type="number" step="1" value="200" min="50" max="500">
+            </div>
+            <div class="field">
+                <label for="capping-conveyor-speed">Скорость конв., м/с</label>
+                <input id="capping-conveyor-speed" type="number" step="0.01" value="0.20" min="0.01" max="1.00">
+            </div>
+        </div>
+
+        <div class="field">
+            <label for="cap-material">Материал укупорки</label>
+            <select id="cap-material">
+                <option value="pet">Полипропилен (пластик)</option>
+            </select>
+        </div>
+
+        <p class="field-hint">Скорость конвейера замеряется ручным тахометром</p>
+
+        <button onclick="calculateCappingParams()" class="btn btn-primary btn-block">🚀 Рассчитать параметры</button>
+    </div>
+
+    <div id="capping-result" class="hidden">
+        <div class="card">
+            <div class="result-head">
+                <span class="result-code">RECIPE: CAP_30</span>
+                <span class="badge badge-stop-disabled">● РАСЧЁТ ВЫПОЛНЕН</span>
+            </div>
+
+            <h3 class="subsection-title">Параметры для панели</h3>
+            <ul id="capping-params-list" class="param-list"></ul>
+
+            <h3 class="subsection-title">Настройка пневматики</h3>
+            <ul id="capping-pneumatic-list" class="param-list"></ul>
+
+            <h3 class="subsection-title">Настройка механики</h3>
+            <ul id="capping-mechanical-list" class="param-list"></ul>
+
+            <h3 class="subsection-title">Производительность</h3>
+            <ul id="capping-performance-list" class="param-list"></ul>
+
+            <h3 class="subsection-title">Пошаговая инструкция</h3>
+            <ul id="capping-steps-list" class="param-list"></ul>
+
+            <div class="btn-row">
+                <button onclick="copyCappingParams(event)" class="btn btn-primary">📋 Копировать</button>
+                <button onclick="resetCappingForm()" class="btn btn-secondary">🔄 Сбросить</button>
+            </div>
+        </div>
+    </div>
+
+</section>
+
+<!-- ============================================================
+     ВКЛАДКА: ТРЕНАЖЁР
+     ============================================================ -->
+<section id="content-simulator" class="tab-content">
+
+    <div class="page-head">
+        <h1>🎮 Тренажёр налива</h1>
+        <p>Играй, тренируйся, бей рекорды</p>
+    </div>
+
+    <div class="sim-rotate-hint">
+        <div class="sim-rotate-icon">📱</div>
+        <div class="sim-rotate-text">
+            <b>Поверните смартфон горизонтально</b>
+            <span>Поля встанут в две колонки — весь рецепт поместится без прокрутки</span>
+        </div>
+    </div>
+
+    <div id="sim-menu">
+        <div class="sim-hero">
+            <div class="sim-hero-title">MOBILE ASSISTANT</div>
+            <div class="sim-hero-sub">LINE SIMULATOR 2.0</div>
+            <div class="sim-hero-crt"></div>
+        </div>
+
+        <div class="sim-stats">
+            <div class="sim-stat"><span>Очки</span><b id="sim-stat-score">0</b></div>
+            <div class="sim-stat"><span>Серия</span><b id="sim-stat-streak">0</b></div>
+            <div class="sim-stat"><span>Побед</span><b id="sim-stat-wins">0</b></div>
+            <div class="sim-stat"><span>Попыток</span><b id="sim-stat-attempts">0</b></div>
+        </div>
+
+        <div class="card">
+            <h2 class="card-title">Режим игры</h2>
+            <div class="sim-mode-grid">
+                <button class="sim-mode-btn" onclick="simOpenDifficulty('classic')">
+                    <span class="sim-mode-icon">🎯</span>
+                    <span class="sim-mode-name">КЛАССИКА</span>
+                    <span class="sim-mode-desc">Настрой линию по исходным данным</span>
+                </button>
+                <button class="sim-mode-btn" onclick="simOpenDifficulty('accident')">
+                    <span class="sim-mode-icon">⚠️</span>
+                    <span class="sim-mode-name">АВАРИЯ</span>
+                    <span class="sim-mode-desc">Найди и исправь ошибки в рецепте</span>
+                </button>
+                <button class="sim-mode-btn" onclick="simOpenMultiplayer()">
+                    <span class="sim-mode-icon">⚔</span>
+                    <span class="sim-mode-name">МУЛЬТИПЛЕЕР</span>
+                    <span class="sim-mode-desc">2 игрока на одном устройстве</span>
+                </button>
+                <button class="sim-mode-btn" onclick="simOpenLeaderboard()">
+                    <span class="sim-mode-icon">🏆</span>
+                    <span class="sim-mode-name">ЛИДЕРБОРД</span>
+                    <span class="sim-mode-desc">Топ-10 лучших результатов</span>
+                </button>
+                <button class="sim-mode-btn sim-mode-btn-wide sim-training-btn" onclick="simOpenDifficulty('classic')" data-training="1">
+                    <span class="sim-mode-icon">🎓</span>
+                    <span class="sim-mode-name">ТРЕНИРОВКА</span>
+                    <span class="sim-mode-desc">Без очков, с полным разбором каждой ошибки</span>
+                </button>
+                <button class="sim-mode-btn sim-mode-btn-wide" onclick="openUserRecipes()">
+                    <span class="sim-mode-icon">📝</span>
+                    <span class="sim-mode-name">МОИ РЕЦЕПТЫ</span>
+                    <span class="sim-mode-desc">Добавляй свои продукты без пароля — они появятся в заданиях</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="sim-difficulty" class="hidden">
+        <button class="btn btn-ghost" onclick="simBackToMenu()">← В главное меню</button>
+        <div class="card" style="margin-top:12px;">
+            <h2 class="card-title" id="sim-diff-title">Выбор сложности</h2>
+            <div class="sim-diff-grid">
+                <button class="sim-diff-btn" onclick="simStart('easy')">
+                    <span class="sim-diff-icon">🌱</span>
+                    <span class="sim-diff-name">НОВИЧОК</span>
+                    <span class="sim-diff-desc">±20% · 6 полей</span>
+                    <span class="sim-diff-xp">×1 очки</span>
+                </button>
+                <button class="sim-diff-btn" onclick="simStart('medium')">
+                    <span class="sim-diff-icon">⚙</span>
+                    <span class="sim-diff-name">ОПЕРАТОР</span>
+                    <span class="sim-diff-desc">±15% · 13 полей</span>
+                    <span class="sim-diff-xp">×1.5 очки</span>
+                </button>
+                <button class="sim-diff-btn" onclick="simStart('hard')">
+                    <span class="sim-diff-icon">🔥</span>
+                    <span class="sim-diff-name">МАСТЕР</span>
+                    <span class="sim-diff-desc">±10% · 21 поле</span>
+                    <span class="sim-diff-xp">×2 очки</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="sim-line-select" class="hidden">
+        <button class="btn btn-ghost" onclick="simBackToMenu()">← В главное меню</button>
+        <div class="card" style="margin-top:12px;">
+            <h2 class="card-title">🎯 Выберите линию</h2>
+            <p class="modal-text">Симулятор сгенерирует исходные данные для этой линии. Составьте рецепт — введите уставки.</p>
+            <div class="sim-line-grid">
+                <!-- Заполняется динамически -->
+                <button class="sim-line-btn" onclick="simPickLine('LINE_1_1')"><span class="sim-line-num">1.1</span><span class="sim-line-desc">Узкие сопла</span></button>
+                <button class="sim-line-btn" onclick="simPickLine('LINE_1_2')"><span class="sim-line-num">1.2</span><span class="sim-line-desc">Узкие сопла</span></button>
+                <button class="sim-line-btn" onclick="simPickLine('LINE_1_3')"><span class="sim-line-num">1.3</span><span class="sim-line-desc">До 1 л</span></button>
+                <button class="sim-line-btn" onclick="simPickLine('LINE_1_4')"><span class="sim-line-num">1.4</span><span class="sim-line-desc">5 л канистры</span></button>
+                <button class="sim-line-btn" onclick="simPickLine('LINE_1_5')"><span class="sim-line-num">1.5</span><span class="sim-line-desc">До 1 л вкл.</span></button>
+                <button class="sim-line-btn" onclick="simPickLine('LINE_1_6')"><span class="sim-line-num">1.6</span><span class="sim-line-desc">0.6 / 1 / 5 л</span></button>
+            </div>
+        </div>
+    </div>
+
+    <div id="sim-limits-info" class="sim-limits-info">
+        ⚠️ <b>Ограничения ПЛК:</b> насос 1 ≤ <b>80</b> · насос 2 ≤ <b>80</b> · насос 3 ≤ <b>45</b> · откр. шибера вход ≥ <b>0.4 с</b><br>
+        <b>Задержка подъёма:</b> вода → <b>3.0 с</b>, вязкость 800+ → <b>1.5 с</b> · если сопла глубоко погружаются — уменьшать по <b>0.2 с</b>
+    </div>
+
+    <div id="sim-training-info" class="sim-training-info hidden">
+        🎓 <b>Тренировка:</b> очки не начисляются, но после каждой попытки вы увидите подробный разбор.
+    </div>
+
+    <div id="sim-task" class="hidden">
+        <div class="sim-task-head">
+            <div>
+                <span class="sim-task-diff" id="sim-task-diff">НОВИЧОК</span>
+                <span class="sim-task-progress" id="sim-task-progress">Задание 1</span>
+                <span class="sim-task-streak hidden" id="sim-task-streak">🔥 x3</span>
+            </div>
+            <button class="btn btn-ghost btn-sm" onclick="simCancel()">✕ Выйти</button>
+        </div>
+
+        <div class="sim-screen">
+            <div class="sim-product-card">
+                <div class="sim-screen-title" id="sim-screen-title">📋 ИСХОДНЫЕ ДАННЫЕ</div>
+                <ul class="sim-product-list" id="sim-product-list"></ul>
+            </div>
+            <div class="sim-inputs-block">
+                <div class="sim-screen-title">⚙ ВВЕДИ УСТАВКИ</div>
+                <div id="sim-inputs" class="sim-inputs"></div>
+            </div>
+        </div>
+
+        <div id="sim-hint" class="sim-hint hidden"></div>
+
+        <div class="btn-row">
+            <button class="btn btn-primary" onclick="simCheck()">✅ Проверить</button>
+            <button class="btn btn-secondary" onclick="simShowHint()">💡 Подсказка</button>
+        </div>
+    </div>
+
+    <div id="sim-result" class="hidden">
+        <h2 class="card-title" id="sim-result-title">Результат</h2>
+        <div id="sim-training-badge" class="sim-training-badge hidden">🎓 РЕЖИМ ТРЕНИРОВКИ · очки не начисляются</div>
+        <div id="sim-result-body" class="sim-result-body"></div>
+        <div id="sim-explain-block" class="sim-explain-block hidden">
+            <h3 class="sim-explain-title">🔍 Разбор</h3>
+            <ul id="sim-explain-list" class="sim-explain-list"></ul>
+        </div>
+        <div class="btn-row">
+            <button class="btn btn-primary" onclick="simNext()">▶ Следующее</button>
+            <button class="btn btn-secondary" onclick="simShowCalc()">📊 Показать расчёт</button>
+        </div>
+        <div class="btn-row">
+            <button class="btn btn-ghost btn-block" onclick="simCancel()">✕ В меню</button>
+        </div>
+    </div>
+
+    <div id="sim-leaderboard" class="hidden">
+        <button class="btn btn-ghost" onclick="simBackToMenu()">← В главное меню</button>
+        <div class="sim-leaderboard-box" style="margin-top:12px;">
+            <div class="sim-lb-title">🏆 ЛУЧШИЕ НАЛАДЧИКИ 🏆</div>
+            <ol id="sim-lb-list" class="sim-lb-list"></ol>
+            <div id="sim-lb-empty" class="sim-lb-empty">Пока никто не играл. Будь первым!</div>
+            <button class="btn btn-ghost btn-block" style="margin-top:12px;" onclick="simClearLeaderboard()">🗑 Очистить таблицу</button>
+        </div>
+    </div>
+
+    <div id="sim-mp-setup" class="hidden">
+        <button class="btn btn-ghost" onclick="simBackToMenu()">← В главное меню</button>
+        <div class="card" style="margin-top:12px;">
+            <h2 class="card-title">⚔ Мультиплеер · 2 игрока</h2>
+            <p class="modal-text">По очереди выполняете задания. Побеждает тот, у кого больше очков.</p>
+            <div class="field"><label for="sim-mp-p1">Игрок 1</label><input id="sim-mp-p1" type="text" maxlength="12" value="Игрок 1"></div>
+            <div class="field"><label for="sim-mp-p2">Игрок 2</label><input id="sim-mp-p2" type="text" maxlength="12" value="Игрок 2"></div>
+            <div class="field">
+                <label for="sim-mp-rounds">Раундов</label>
+                <select id="sim-mp-rounds">
+                    <option value="3">3 раунда</option>
+                    <option value="5" selected>5 раундов</option>
+                    <option value="7">7 раундов</option>
+                </select>
+            </div>
+            <button class="btn btn-primary btn-block" onclick="simMPStart()">▶ Начать дуэль</button>
+        </div>
+    </div>
+
+    <div id="sim-mp-score" class="hidden">
+        <div class="sim-mp-scoreboard">
+            <div class="sim-mp-player" id="sim-mp-p1-card">
+                <div class="sim-mp-name" id="sim-mp-p1-name">Игрок 1</div>
+                <div class="sim-mp-pts" id="sim-mp-p1-score">0</div>
+            </div>
+            <div class="sim-mp-vs">VS</div>
+            <div class="sim-mp-player" id="sim-mp-p2-card">
+                <div class="sim-mp-name" id="sim-mp-p2-name">Игрок 2</div>
+                <div class="sim-mp-pts" id="sim-mp-p2-score">0</div>
+            </div>
+        </div>
+        <div class="sim-mp-round" id="sim-mp-round">Раунд 1</div>
+    </div>
+
+</section>
+
+<!-- ============================================================
+     ВКЛАДКА: СПРАВКА
+     ============================================================ -->
+<section id="content-help" class="tab-content">
+
+    <div class="page-head">
+        <h1>Справка</h1>
+        <p>Краткое руководство для наладчика и инженера</p>
+    </div>
+
+    <div class="help-toc">
+        <a href="#help-about">О приложении</a>
+        <a href="#help-filling">Налив</a>
+        <a href="#help-labeler">Этикетовщик</a>
+        <a href="#help-capping">Укупор</a>
+        <a href="#help-sim">Тренажёр</a>
+        <a href="#help-eng">Инженерное меню</a>
+        <a href="#help-journal">Журнал</a>
+        <a href="#help-faq">Частые вопросы</a>
+    </div>
+
+    <div class="card" id="help-about">
+        <h2 class="card-title">О приложении</h2>
+        <p class="help-p"><b>Mobile Assistant 2.0</b> — калькулятор и справочник для наладки линии розлива. Приложение выдаёт <em>рекомендации</em>, а не принудительные уставки.</p>
+        <p class="help-p">Все расчёты выполняются на устройстве. Никаких данных в интернет не уходит.</p>
+        <p class="help-p">Приложение можно <b>установить на домашний экран</b> — тогда оно работает офлайн.</p>
+    </div>
+
+    <div class="card" id="help-filling">
+        <h2 class="card-title">💧 Вкладка «Налив»</h2>
+        <h3 class="subsection-title">Как пользоваться</h3>
+        <ul class="help-list">
+            <li>Вводите параметры: линия, объём, высота, диаметр и количество сопел, плотность, вязкость.</li>
+            <li>Нажмите <b>🎯 Сгенерировать рецепт</b> — приложение откроет полный экран ПЛК со всеми уставками.</li>
+            <li>Если линия откалибрована — рецепт рассчитывается по <b>физической модели</b> (Пуазейль + проскальзывание).</li>
+            <li>На экране рецепта: <b>📌 Сохранить</b>, <b>📤 Отправить в ПЛК</b>, <b>📲 Поделиться в мессенджер</b>.</li>
+        </ul>
+        <h3 class="subsection-title">Соответствие линий и объёмов</h3>
+        <ul class="help-list">
+            <li><b>Линия 1.1</b> — без ограничений.</li>
+            <li><b>Линия 1.2</b> — без ограничений.</li>
+            <li><b>Линия 1.3</b> — до 1 л, не включая 1 л.</li>
+            <li><b>Линия 1.4</b> — только 5 л канистры.</li>
+            <li><b>Линия 1.5</b> — до 1 л включительно.</li>
+            <li><b>Линия 1.6</b> — 0.6 л, 1 л, 5 л.</li>
+        </ul>
+    </div>
+
+    <div class="card" id="help-labeler">
+        <h2 class="card-title">🏷 Вкладка «Этикетовщик»</h2>
+        <h3 class="subsection-title">Калькулятор частот</h3>
+        <ul class="help-list">
+            <li>Введите <b>целевую скорость конвейера</b> (м/мин) — приложение покажет нужные Гц на трёх приводах.</li>
+            <li>Либо переключитесь на <b>Hz конвейера</b>.</li>
+            <li>Если линия не откалибрована — расчёт по значениям линии 1.1.</li>
+        </ul>
+        <h3 class="subsection-title">Настройка угла ножа</h3>
+        <ul class="help-list">
+            <li>Выберите тип флакона. Для пузатых и круглых появится поле угла скругления.</li>
+            <li>Порядок: сначала <b>поперечная</b>, потом <b>продольная</b>.</li>
+        </ul>
+    </div>
+
+    <div class="card" id="help-capping">
+        <h2 class="card-title">🏺 Вкладка «Укупор»</h2>
+        <ul class="help-list">
+            <li>Тип укупорки: крышка или триггер.</li>
+            <li>Укажите диаметр, высоту укупорки, высоту флакона, скорость конвейера.</li>
+            <li>Нажмите «Рассчитать» — получите параметры для панели, пневматики, механики и производительность.</li>
+        </ul>
+    </div>
+
+    <div class="card" id="help-sim">
+        <h2 class="card-title">🎮 Вкладка «Тренажёр»</h2>
+        <h3 class="subsection-title">Режимы</h3>
+        <ul class="help-list">
+            <li><b>Классика</b> — настрой линию по исходным данным. Поля пустые, вводишь с нуля.</li>
+            <li><b>Авария</b> — рецепт уже заполнен, но содержит ошибки. Найди и исправь их.</li>
+            <li><b>Мультиплеер</b> — 2 игрока по очереди.</li>
+            <li><b>Тренировка</b> — без очков, с полным разбором.</li>
+            <li><b>Мои рецепты</b> — добавь свои продукты без пароля.</li>
+        </ul>
+        <h3 class="subsection-title">Уровни сложности</h3>
+        <ul class="help-list">
+            <li><b>🌱 Новичок</b> — ±20%, 6 полей. В «Аварии»: 1–2 ошибки.</li>
+            <li><b>⚙ Оператор</b> — ±15%, 13 полей. В «Аварии»: 2–3 ошибки.</li>
+            <li><b>🔥 Мастер</b> — ±10%, 21 поле. В «Аварии»: 3–4 ошибки.</li>
+        </ul>
+        <h3 class="subsection-title">Критические ограничения ПЛК</h3>
+        <ul class="help-list">
+            <li>Насос 1 ≤ 80, насос 2 ≤ 80, насос 3 ≤ 45.</li>
+            <li>Откр. шибера вход ≥ 0.4 с.</li>
+            <li>Задержка подъёма ≥ 3.0 − (вязкость/800)×1.5 с, минимум 1.5 с.</li>
+        </ul>
+    </div>
+
+    <div class="card" id="help-eng">
+        <h2 class="card-title">🔧 Инженерное меню</h2>
+        <p class="help-p">Вход — кнопка <b>⚙</b> в правом нижнем углу. Доступ защищён PIN-кодом (по умолчанию <b>2801</b>).</p>
+        <h3 class="subsection-title">Калибровка этикетовщика</h3>
+        <ul class="help-list">
+            <li>Для каждой линии задайте <b>3–5 точек</b>: частота (Гц) → скорость (м/мин).</li>
+            <li>Приложение строит линейную регрессию, показывает <b>R²</b>.</li>
+        </ul>
+        <h3 class="subsection-title">Калибровка розлива (Паспорт насоса)</h3>
+        <ul class="help-list">
+            <li>Указываете эталонный продукт (вязкость, диаметр и количество сопел).</li>
+            <li>Проводите тестовый розлив, списываете с ПЛК текущие уставки V и Гц.</li>
+            <li>Секундомером замеряете t1, t2, t3 для каждой ступени.</li>
+            <li>Приложение рассчитывает <b>K_base</b> — проводимость насоса (мл/(с·Гц)).</li>
+            <li>После калибровки рецепты генерируются по <b>физической модели Пуазейля</b>.</li>
+        </ul>
+        <h3 class="subsection-title">Экспорт и импорт</h3>
+        <ul class="help-list">
+            <li><b>Экспорт ▾</b> → «все линии» или «текущая линия».</li>
+            <li><b>Импорт</b> — принимает линии 1.1 … 1.6.</li>
+        </ul>
+    </div>
+
+    <div class="card" id="help-journal">
+        <h2 class="card-title">🗒 Журнал наладок</h2>
+        <p class="help-p">Вход — кнопка <b>🗒</b> слева от шестерёнки.</p>
+    </div>
+
+    <div class="card" id="help-faq">
+        <h2 class="card-title">❓ Частые вопросы</h2>
+        <details class="faq-item"><summary>Почему рекомендуемые значения не совпадают с реальными?</summary><p>Приложение даёт <b>рекомендацию</b> по математической модели. Реальное поведение зависит от состояния механики, износа насоса, температуры.</p></details>
+        <details class="faq-item"><summary>Что делать, если приложение показывает «линия не откалибрована»?</summary><p>Обратиться к инженеру. Пока линия не откалибрована, расчёт идёт по приблизительной модели.</p></details>
+        <details class="faq-item"><summary>Работает ли приложение без интернета?</summary><p>Да, если установили на домашний экран.</p></details>
+        <details class="faq-item"><summary>Как считается вес и объём заполнения?</summary><p>Карта розлива задаёт массу (г). Линия флоуметрическая, считает объём (мл). Связь: <b>V = m / ρ</b>.</p></details>
+        <details class="faq-item"><summary>Что значит «физическая модель» в рецепте?</summary><p>Если линия откалибрована, частоты считаются по <b>уравнению Пуазейля</b> и модели проскальзывания насоса. Учитывается вязкость, диаметр (D⁴) и количество сопел.</p></details>
+    </div>
+
+</section>
+
+</main>
+
+<div class="float-actions">
+    <button id="journal-btn" class="float-btn" onclick="openJournal()" title="Журнал наладок">🗒</button>
+    <button id="eng-gear-btn" class="float-btn" onclick="openEngMenu()" title="Инженерное меню">⚙</button>
+</div>
+
+<!-- ============================================================
+     МОДАЛКА: ОТПРАВКА В ПЛК
+     ============================================================ -->
+<div id="send-modal-overlay" class="modal-overlay hidden">
+    <div class="modal">
+        <header class="modal-head">
+            <h2>📤 Отправка в ПЛК</h2>
+            <button class="modal-close" onclick="closeSendModal()">✕</button>
+        </header>
+        <div class="modal-body">
+            <p class="modal-text">Ниже — уставки для контроллера линии. <b>Проверьте перед отправкой.</b></p>
+            <div id="send-params-block" class="send-block">
+                <div class="send-section"><h4>Налив · скорости и позиции</h4><ul id="send-list-main" class="send-list"></ul></div>
+                <div class="send-section"><h4>Налив · тайминги</h4><ul id="send-list-timing" class="send-list"></ul></div>
+            </div>
+            <div class="alert alert-warning"><strong>Внимание:</strong> реальная отправка в ПЛК — после интеграции с контроллером. Сейчас можно скопировать или отправить в мессенджер.</div>
+            <div class="modal-actions">
+                <button onclick="shareSendParams()" class="btn btn-primary btn-block">📲 Поделиться рецептом</button>
+                <button onclick="copySendParams()" class="btn btn-secondary btn-block">📋 Копировать всё</button>
+                <button onclick="closeSendModal()" class="btn btn-ghost btn-block">Закрыть</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ============================================================
+     МОДАЛКА: ЖУРНАЛ
+     ============================================================ -->
+<div id="journal-overlay" class="modal-overlay hidden">
+    <div class="modal">
+        <header class="modal-head">
+            <h2>🗒 Журнал наладок</h2>
+            <button class="modal-close" onclick="closeJournal()">✕</button>
+        </header>
+        <div class="modal-body">
+            <button onclick="saveCurrentToJournal()" class="btn btn-primary btn-block">📌 Сохранить текущий расчёт</button>
+            <div id="journal-empty" class="journal-empty hidden">Журнал пуст.</div>
+            <div id="journal-list" class="journal-list"></div>
+            <div class="modal-actions-grid">
+                <button onclick="exportJournal()" class="btn btn-ghost">📤 Экспорт</button>
+                <button onclick="clearJournal()" class="btn btn-ghost">🗑 Очистить</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ============================================================
+     МОДАЛКА: МОИ РЕЦЕПТЫ
+     ============================================================ -->
+<div id="user-recipes-overlay" class="modal-overlay hidden">
+    <div class="modal">
+        <header class="modal-head">
+            <h2>📝 Мои рецепты</h2>
+            <button class="modal-close" onclick="closeUserRecipes()">✕</button>
+        </header>
+        <div class="modal-body">
+            <p class="modal-text">Сохраните свои продукты. Они появятся в заданиях тренажёра. <b>Пароль не требуется</b>.</p>
+            <h3 class="subsection-title">Мои продукты</h3>
+            <div id="user-recipe-list" class="sim-prod-list"></div>
+            <div id="user-recipe-empty" class="sim-lb-empty hidden">Пока нет своих рецептов</div>
+            <h3 class="subsection-title">Добавить рецепт</h3>
+            <div class="field"><label for="ur-name">Название</label><input id="ur-name" type="text" maxlength="30" placeholder="Мыло 1.5 л"></div>
+            <div class="field-row">
+                <div class="field"><label for="ur-line">Линия</label>
+                    <select id="ur-line">
+                        <!-- Опции заполняются динамически -->
+                    </select>
+                </div>
+                <div class="field"><label for="ur-volume">Объём флакона, мл</label><input id="ur-volume" type="number" step="50" value="500" min="50" max="6000"></div>
+            </div>
+            <div class="field-row">
+                <div class="field"><label for="ur-density">Плотность</label><input id="ur-density" type="number" step="0.01" value="1.00" min="0.75" max="1.30"></div>
+                <div class="field"><label for="ur-visc">Вязкость, ед.</label><input id="ur-visc" type="number" step="50" value="0" min="0" max="10000"></div>
+            </div>
+            <div class="modal-actions-grid">
+                <button onclick="userRecipeAdd()" class="btn btn-primary" style="grid-column: span 2;">➕ Добавить</button>
+                <button onclick="userRecipeClear()" class="btn btn-ghost" style="grid-column: span 2;">🗑 Удалить все мои рецепты</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ============================================================
+     МОДАЛКА: СМЕНА PIN
+     ============================================================ -->
+<div id="eng-pin-change-overlay" class="modal-overlay hidden">
+    <div class="modal modal-sm">
+        <header class="modal-head">
+            <h2>🔑 Смена PIN</h2>
+            <button class="modal-close" onclick="closePinChange()">✕</button>
+        </header>
+        <div class="modal-body">
+            <div class="field"><label for="pin-old">Текущий PIN</label><input id="pin-old" type="password" inputmode="numeric" maxlength="6" class="pin-input"></div>
+            <div class="field"><label for="pin-new">Новый PIN (4–6 цифр)</label><input id="pin-new" type="password" inputmode="numeric" maxlength="6" class="pin-input"></div>
+            <div class="field"><label for="pin-new2">Повторите новый PIN</label><input id="pin-new2" type="password" inputmode="numeric" maxlength="6" class="pin-input"></div>
+            <div id="pin-change-error" class="alert alert-danger hidden"></div>
+            <button onclick="submitPinChange()" class="btn btn-primary btn-block">Сохранить</button>
+        </div>
+    </div>
+</div>
+
+<!-- ============================================================
+     МОДАЛКА: ПОДТВЕРЖДЕНИЕ
+     ============================================================ -->
+<div id="eng-confirm-overlay" class="modal-overlay hidden">
+    <div class="modal modal-sm">
+        <header class="modal-head"><h2>Несохранённые изменения</h2></header>
+        <div class="modal-body">
+            <p id="eng-confirm-text" class="modal-text"></p>
+            <div class="modal-actions">
+                <button id="eng-confirm-save" class="btn btn-primary btn-block">💾 Сохранить и продолжить</button>
+                <button id="eng-confirm-discard" class="btn btn-secondary btn-block">🚪 Продолжить без сохранения</button>
+                <button id="eng-confirm-cancel" class="btn btn-ghost btn-block">↩ Отмена</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ============================================================
+     МОДАЛКА: ИНЖЕНЕРНОЕ МЕНЮ
+     ============================================================ -->
+<div id="eng-menu-overlay" class="modal-overlay hidden">
+    <div class="modal">
+        <header class="modal-head">
+            <h2>🔧 Инженерное меню</h2>
+            <button class="modal-close" onclick="closeEngMenu()">✕</button>
+        </header>
+        <div class="modal-body">
+            <div id="eng-pin-block">
+                <p class="modal-text">Введите PIN для доступа к калибровке.</p>
+                <input id="eng-pin-input" type="password" inputmode="numeric" maxlength="6" placeholder="••••" class="pin-input" onkeydown="if(event.key==='Enter') checkEngPin()">
+                <div id="eng-pin-error" class="alert alert-danger hidden">Неверный PIN</div>
+                <button onclick="checkEngPin()" class="btn btn-primary btn-block">Войти</button>
+            </div>
+
+            <div id="eng-content" class="hidden">
+                <p class="modal-text">Задайте калибровочные точки: <b>частота (Гц)</b> → <b>скорость (м/мин)</b>. Минимум 2, рекомендуется 3–5.</p>
+
+                <div class="field">
+                    <label for="eng-line-select">Линия</label>
+                    <select id="eng-line-select" onchange="switchEngLine()"></select>
+                    <div id="eng-calib-status" class="modal-status"></div>
+                </div>
+
+                <div class="eng-card">
+                    <h3>Конвейер</h3>
+                    <table class="eng-table"><thead><tr><th>Гц</th><th>Скорость, м/мин</th><th></th></tr></thead><tbody id="eng-tbody-conveyor"></tbody></table>
+                    <button class="btn btn-ghost btn-block" onclick="addEngRow('conveyor')">+ Добавить точку</button>
+                    <div class="eng-fit" id="eng-fit-conveyor">—</div>
+                    <div class="eng-maxhz-row">
+                        <label for="eng-conv-maxhz">Максимум Гц</label>
+                        <input id="eng-conv-maxhz" type="number" step="1" min="1" max="200" oninput="onEngMaxHz('conveyor', this.value)">
+                        <span class="eng-maxhz-hint" id="eng-conv-maxspeed">—</span>
+                    </div>
+                </div>
+
+                <div class="eng-card">
+                    <h3>Прижимная лента</h3>
+                    <table class="eng-table"><thead><tr><th>Гц</th><th>Скорость, м/мин</th><th></th></tr></thead><tbody id="eng-tbody-press"></tbody></table>
+                    <button class="btn btn-ghost btn-block" onclick="addEngRow('press')">+ Добавить точку</button>
+                    <div class="eng-fit" id="eng-fit-press">—</div>
+                    <div class="eng-maxhz-row">
+                        <label for="eng-press-maxhz">Максимум Гц</label>
+                        <input id="eng-press-maxhz" type="number" step="1" min="1" max="200" oninput="onEngMaxHz('press', this.value)">
+                        <span class="eng-maxhz-hint" id="eng-press-maxspeed">—</span>
+                    </div>
+                </div>
+
+                <div class="eng-card">
+                    <h3>Обкатчик</h3>
+                    <table class="eng-table"><thead><tr><th>Гц</th><th>Скорость, м/мин</th><th></th></tr></thead><tbody id="eng-tbody-roller"></tbody></table>
+                    <button class="btn btn-ghost btn-block" onclick="addEngRow('roller')">+ Добавить точку</button>
+                    <div class="eng-fit" id="eng-fit-roller">—</div>
+                    <div class="eng-maxhz-row">
+                        <label for="eng-roller-maxhz">Максимум Гц</label>
+                        <input id="eng-roller-maxhz" type="number" step="1" min="1" max="200" oninput="onEngMaxHz('roller', this.value)">
+                        <span class="eng-maxhz-hint" id="eng-roller-maxspeed">—</span>
+                    </div>
+                </div>
+
+                <!-- ============ КАЛИБРОВКА РОЗЛИВА · ПАСПОРТ НАСОСА ============ -->
+                <div class="eng-card eng-card-pump">
+                    <h3>🎯 Калибровка розлива (Паспорт насоса)</h3>
+
+                    <p class="eng-pump-desc">
+                        Один раз при наладке линии. Замерьте вручную времени ступеней на эталонном продукте —
+                        приложение выведет паспорт насоса <b>K_base</b> и будет генерировать рецепты
+                        по строгой физике (Пуазейль + проскальзывание).
+                    </p>
+
+                    <h4 class="eng-pump-sub">Эталонный продукт</h4>
+                    <div class="eng-inputs-row">
+                        <div>
+                            <label for="pump-mu-calib">Вязкость, ед.</label>
+                            <input id="pump-mu-calib" type="number" step="50" min="1" value="1000">
+                        </div>
+                        <div>
+                            <label for="pump-d-calib">Диаметр сопел, мм</label>
+                            <select id="pump-d-calib">
+                                <option value="16">16 мм</option>
+                                <option value="21" selected>21 мм</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="pump-n-calib">Кол-во сопел</label>
+                            <select id="pump-n-calib">
+                                <option value="8">8 шт</option>
+                                <option value="10" selected>10 шт</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <h4 class="eng-pump-sub">Текущий рецепт на ПЛК (во время теста)</h4>
+                    <table class="eng-table eng-table-pump">
+                        <thead>
+                            <tr><th>Ступень</th><th>V, мл</th><th>Гц</th><th>t, сек</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>1 — Старт</td>
+                                <td><input id="pump-v1" type="number" step="1" min="0" value="200"></td>
+                                <td><input id="pump-hz1" type="number" step="0.1" min="0" value="30"></td>
+                                <td><input id="pump-t1" type="number" step="0.1" min="0.1" value="12.5"></td>
+                            </tr>
+                            <tr>
+                                <td>2 — Нагон</td>
+                                <td><input id="pump-v2" type="number" step="1" min="0" value="650"></td>
+                                <td><input id="pump-hz2" type="number" step="0.1" min="0" value="55"></td>
+                                <td><input id="pump-t2" type="number" step="0.1" min="0.1" value="15.2"></td>
+                            </tr>
+                            <tr>
+                                <td>3 — Долив</td>
+                                <td><input id="pump-v3" type="number" step="1" min="0" value="150"></td>
+                                <td><input id="pump-hz3" type="number" step="0.1" min="0" value="18"></td>
+                                <td><input id="pump-t3" type="number" step="0.1" min="0.1" value="10.8"></td>
+                            </tr>
+                        </tbody>
+                    </table>
+
+                    <div class="eng-pump-actions">
+                        <button onclick="calcPumpPassport()" class="btn btn-primary btn-block">🧮 Рассчитать паспорт</button>
+                        <button onclick="savePumpPassport()" class="btn btn-secondary btn-block">💾 Сохранить паспорт</button>
+                    </div>
+
+                    <div id="pump-fit" class="eng-fit eng-fit-pump">—</div>
+                    <div id="pump-status" class="eng-status eng-status-pump">Не откалибровано</div>
+                </div>
+
+                <div class="modal-actions-grid">
+                    <button onclick="saveEngCoeffs()" class="btn btn-primary">💾 Сохранить</button>
+                    <button onclick="resetEngCoeffs()" class="btn btn-secondary">🔄 К заводским</button>
+                    <button onclick="importEngCoeffs()" class="btn btn-ghost">📥 Импорт</button>
+                    <div class="dropdown">
+                        <button class="btn btn-ghost btn-block" onclick="toggleExportMenu(event)">📤 Экспорт ▾</button>
+                        <div id="export-dropdown" class="dropdown-menu hidden">
+                            <button onclick="exportEngAll(); closeExportMenu()">Экспорт всех линий</button>
+                            <button onclick="exportEngCurrent(); closeExportMenu()">Экспорт текущей линии</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="modal-footer-link">
+                    <button onclick="changeEngPin()" class="btn btn-link">Сменить PIN</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ============================================================
+     МОДАЛКА: ИМЯ ДЛЯ ЛИДЕРБОРДА
+     ============================================================ -->
+<div id="sim-name-overlay" class="modal-overlay hidden">
+    <div class="modal modal-sm">
+        <header class="modal-head"><h2>🏆 Новый рекорд!</h2></header>
+        <div class="modal-body">
+            <p class="modal-text">Введите имя для таблицы лидеров:</p>
+            <input id="sim-name-input" type="text" maxlength="12" class="pin-input" style="font-size:16px;letter-spacing:2px;text-align:left;padding-left:14px;" placeholder="Ваше имя">
+            <div class="modal-actions">
+                <button onclick="simSubmitName()" class="btn btn-primary btn-block">Сохранить</button>
+                <button onclick="simSkipName()" class="btn btn-ghost btn-block">Пропустить</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ============================================================
+     ОВЕРЛЕЙ СИМУЛЯТОРА
+     ============================================================ -->
+<div id="sim-overlay" class="sim-overlay hidden">
+    <div class="sim-overlay-flash" id="sim-overlay-flash"></div>
+    <div class="sim-overlay-crt">
+        <div id="sim-overlay-badge" class="sim-overlay-badge"></div>
+        <div id="sim-overlay-text" class="sim-overlay-text">—</div>
+        <div id="sim-overlay-points" class="sim-overlay-points"></div>
+        <div id="sim-overlay-sub" class="sim-overlay-sub"></div>
+    </div>
+    <div id="sim-crush-anim" class="sim-crush-anim hidden"></div>
+    <div id="sim-particles" class="sim-particles"></div>
+</div>
+
+<!-- ============================================================
+     МАТРИЧНАЯ АНИМАЦИЯ ГЕНЕРАЦИИ РЕЦЕПТА
+     ============================================================ -->
+<canvas id="matrix-overlay" class="matrix-overlay hidden"></canvas>
+
+<script src="script.js"></script>
+</body>
+</html>
